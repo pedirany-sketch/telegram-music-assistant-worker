@@ -5,8 +5,8 @@
 ## معماری و محدودهٔ قابلیت‌ها
 
 - **`bot/`** یک سرویس Python با Telegram Bot API است: دستیار متنی با OpenAI-compatible API، و ارسال audio با قابلیت native player تلگرام. این روش فایل صوتی را به‌صورت پیام به چت می‌فرستد؛ پخش زنده داخل Group Voice Chat نیست.
-- **`worker/`** یک سرویس مستقل با MTProto و PyTgCalls برای اتصال به تماس گروهی و کنترل پخش است. این سرویس با Bot API token کار نمی‌کند و برای ورود کاربر MTProto session، `API_ID` و `API_HASH` لازم دارد. دسترسی به control API آن با `WORKER_API_TOKEN` محدود می‌شود.
-- **`docs/source-review.md`** نتیجهٔ بررسی ZIP `TelegramBots-master.zip` و علت جدا نگه‌داشتن اپ از کتابخانهٔ SDK را ثبت می‌کند.
+- **`worker/`** یک سرویس مستقل با MTProto و PyTgCalls برای اتصال به تماس گروهی و کنترل پخش است. این سرویس با Bot API token کار نمی‌کند و برای ورود کاربر MTProto session، `API_ID` و `API_HASH` لازم دارد. دسترسی به control API آن با `WORKER_API_TOKEN` محدود می‌شود. عملیات پخش و خروج برای هر chat سریالی می‌شوند.
+- **`docs/source-review.md`** بررسی هر دو ZIP را ثبت می‌کند: اولی SDK جاوا است؛ دومی music bot کامل‌تری است که به‌دلیل تفاوت معماری و نسخه‌ها فقط الگوی قفل‌گذاری امنش به worker منتقل شد.
 
 هیچ سرویس در این مخزن به ربات واقعی وصل یا اجرا نشده است. فایل‌های secret در Git قرار نمی‌گیرند.
 

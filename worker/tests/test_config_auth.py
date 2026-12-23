@@ -1,3 +1,4 @@
+import asyncio
 import os
 import unittest
 from unittest.mock import patch
@@ -41,6 +42,38 @@ class SettingsTests(unittest.TestCase):
             self.assertFalse(runtime.started)
             self.assertIsNone(runtime.client)
         import asyncio
+        asyncio.run(exercise())
+
+
+class WorkerTransitionTests(unittest.TestCase):
+    def test_same_chat_transitions_are_serialized(self):
+        async def exercise():
+            runtime = WorkerRuntime()
+            entered = asyncio.Event()
+            release = asyncio.Event()
+            order = []
+
+            async def first():
+                async with runtime.transition(-1001):
+                    order.append("first")
+                    entered.set()
+                    await release.wait()
+                    order.append("first_done")
+
+            async def second():
+                await entered.wait()
+                async with runtime.transition(-1001):
+                    order.append("second")
+
+            first_task = asyncio.create_task(first())
+            await entered.wait()
+            second_task = asyncio.create_task(second())
+            await asyncio.sleep(0)
+            self.assertEqual(order, ["first"])
+            release.set()
+            await asyncio.gather(first_task, second_task)
+            self.assertEqual(order, ["first", "first_done", "second"])
+
         asyncio.run(exercise())
 
 

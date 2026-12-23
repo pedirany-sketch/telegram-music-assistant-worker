@@ -4,11 +4,12 @@ This process deliberately has no Bot API dependency or bot-token code path.
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Optional
+from typing import AsyncIterator, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -56,6 +57,16 @@ class WorkerRuntime:
         self.calls = None
         self.started = False
         self.active_chat_ids: set[int] = set()
+        self._chat_locks: dict[int, asyncio.Lock] = {}
+
+    @asynccontextmanager
+    async def transition(self, chat_id: int) -> AsyncIterator[None]:
+        """Serialize call-control operations for one chat."""
+        lock = self._chat_locks.get(chat_id)
+        if lock is None:
+            lock = self._chat_locks[chat_id] = asyncio.Lock()
+        async with lock:
+            yield
 
     async def start(self) -> None:
         if not self.settings.client_configured:
@@ -161,31 +172,34 @@ def create_app(runtime: Optional[WorkerRuntime] = None) -> FastAPI:
     @app.post("/play", dependencies=[Depends(authorize)])
     async def play(body: PlayRequest, request: Request):
         current = ready(request)
-        try:
-            await current.calls.play(body.chat_id, body.url)
-            current.active_chat_ids.add(body.chat_id)
-        except Exception:
-            raise HTTPException(status_code=502, detail="Could not play media") from None
+        async with current.transition(body.chat_id):
+            try:
+                await current.calls.play(body.chat_id, body.url)
+                current.active_chat_ids.add(body.chat_id)
+            except Exception:
+                raise HTTPException(status_code=502, detail="Could not play media") from None
         return {"status": "playing", "chat_id": body.chat_id}
 
     @app.post("/stop", dependencies=[Depends(authorize)])
     async def stop(body: JoinRequest, request: Request):
         current = ready(request)
-        try:
-            await current.calls.leave_call(body.chat_id)
-            current.active_chat_ids.discard(body.chat_id)
-        except Exception:
-            raise HTTPException(status_code=502, detail="Could not stop playback") from None
+        async with current.transition(body.chat_id):
+            try:
+                await current.calls.leave_call(body.chat_id)
+                current.active_chat_ids.discard(body.chat_id)
+            except Exception:
+                raise HTTPException(status_code=502, detail="Could not stop playback") from None
         return {"status": "stopped", "chat_id": body.chat_id}
 
     @app.post("/leave", dependencies=[Depends(authorize)])
     async def leave(body: JoinRequest, request: Request):
         current = ready(request)
-        try:
-            await current.calls.leave_call(body.chat_id)
-            current.active_chat_ids.discard(body.chat_id)
-        except Exception:
-            raise HTTPException(status_code=502, detail="Could not leave voice call") from None
+        async with current.transition(body.chat_id):
+            try:
+                await current.calls.leave_call(body.chat_id)
+                current.active_chat_ids.discard(body.chat_id)
+            except Exception:
+                raise HTTPException(status_code=502, detail="Could not leave voice call") from None
         return {"status": "left", "chat_id": body.chat_id}
 
     return app
